@@ -37,38 +37,43 @@ Side-by-side comparison against the official paper models in `vendor/decision-as
 decision-assistants-9b/
 ├── README.md                          # Overview, q4_test results table, quickstart
 ├── docs/
-│   └── PAPER_9B.md                    # Experimental protocol, reference differences, runbook
+│   ├── PAPER_9B.md                    # Experimental protocol, reference differences, runbook
+│   └── reference/
+│       ├── Decision_Assistants.pdf             # Original paper
+│       └── Decision_Assistants_Supplement.pdf  # Original paper supplement
 ├── scripts/
 │   ├── run_paper_9b.sh                # Main 4-arm matched runner (base, sft, direct, supervised)
 │   └── archive/                       # Earlier pilot & ablation runners
 │       ├── run_ablation_9b.sh
 │       ├── run_think_frontier_ror.sh
 │       └── run_v3_20k.sh
-└── decision_assistant/
-    ├── data/
-    │   ├── ingest.py                  # Dataset ingestion into local parquet splits
-    │   └── generate_sft_seeds.py      # SFT seed generation (strictly train split)
-    ├── evaluation/
-    │   ├── ror_evaluator.py           # Brier Skill + writing-flag evaluator & paired comparison
-    │   ├── paper_reader.py            # Bridge to upstream paper reader configs
-    │   └── rescore.py                 # Offline rescoring with reader
-    └── training/
-        ├── sft.py                     # Supervised LoRA warm-start trainer
-        ├── ror_grpo.py                # 2-GPU online IPO/GRPO RL trainer
-        └── fireworks.py               # Hosted Fireworks training runner
+├── decision_assistant/
+│   ├── data/
+│   │   ├── ingest.py                  # Dataset ingestion into local parquet splits
+│   │   └── generate_sft_seeds.py      # SFT seed generation (strictly train split)
+│   ├── evaluation/
+│   │   ├── ror_evaluator.py           # Brier Skill + writing-flag evaluator & paired comparison
+│   │   ├── paper_reader.py            # Bridge to upstream paper reader configs
+│   │   └── rescore.py                 # Offline rescoring with reader
+│   └── training/
+│       ├── sft.py                     # Supervised LoRA warm-start trainer
+│       ├── ror_grpo.py                # 2-GPU online IPO/GRPO RL trainer
+│       └── fireworks.py               # Hosted Fireworks training runner
+└── vendor/
+    └── decision-assistants/           # Git submodule pinned to shash42/decision-assistants@55670f5
 ```
 
 ---
 
 ## Quickstart (2-GPU Linux Machine)
 
-### 1. Clone Upstream Reference Reader Configs
-This repo reads the official training and evaluation reader configurations directly from the authors' repository (not vendored here):
+### 1. Clone With Upstream Reference Submodule
+This repo pins the authors' repository (`shash42/decision-assistants` at commit `55670f5`) as a git submodule at `vendor/decision-assistants`:
 
 ```bash
-mkdir -p vendor
-git clone https://github.com/shash42/decision-assistants.git vendor/decision-assistants
-cd vendor/decision-assistants && git checkout 55670f55706b0ce41052d969a1f9a5d55d8ac514 && cd ../..
+git clone --recurse-submodules <this-repo-url>
+# Or, if already cloned:
+git submodule update --init --recursive
 ```
 
 ### 2. Environment Setup

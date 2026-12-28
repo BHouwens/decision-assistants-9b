@@ -14,7 +14,6 @@ checkpoints/
 data/
 logs/
 reports/
-vendor/
 
 # OS / Editor
 .DS_Store
