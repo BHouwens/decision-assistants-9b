@@ -21,7 +21,7 @@ from typing import Any
 
 import pyarrow.parquet as pq
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "data" / "decision_assistants"
 BASE_URL = "https://huggingface.co/datasets/shash42/decision-assistants/resolve/main"
 

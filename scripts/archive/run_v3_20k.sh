@@ -99,7 +99,7 @@ echo "[da-v3] Layout: VLLM_GPU=${VLLM_GPU} (mem=${VLLM_MEM}), TRAIN_GPU=${TRAIN_
 
 .venv/bin/python -c "import pyarrow" 2>/dev/null || uv pip install --python .venv/bin/python pyarrow
 if [ ! -f "data/decision_assistants/news/q4_test.parquet" ]; then
-  .venv/bin/python decision_assistant/ingest_dataset.py
+  .venv/bin/python -m decision_assistant.data.ingest
 fi
 
 # Start persistent vLLM server with 24,576 context + rank-32 LoRA support
@@ -117,7 +117,7 @@ wait_port 8000 logs/vllm_da_v3_20k.log "$VLLM_PID"
 echo "========================================================================"
 echo "[STAGE 0] Eval Qwen3.5-9B Think Base (20K headroom, n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_v3_Think20K_Base \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --reader-url "$READER_URL" --reader-model "$READER_MODEL" --reader-api-key "$READER_API_KEY" \
@@ -133,7 +133,7 @@ echo "========================================================================"
 echo "[STAGE 1] Online Thinking-Reader ROR GRPO (${RL_STEPS} x Q=${Q_PER_STEP} x G=${GROUP_SIZE}, 20K cap)"
 echo "========================================================================"
 if [ ! -f "checkpoints/ror_da_9b_v3_20k/final/adapter_model.safetensors" ]; then
-  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python decision_assistant/train_ror_grpo.py \
+  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m decision_assistant.training.ror_grpo \
     --run-tag da_9b_v3_20k \
     --model "$MODEL" \
     --vllm-url http://127.0.0.1:8000 \
@@ -153,7 +153,7 @@ fi
 echo "========================================================================"
 echo "[STAGE 2] Eval Qwen3.5-9B v3 20K + ROR (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_v3_Think20K_ROR \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --forecaster-adapter checkpoints/ror_da_9b_v3_20k/final \
@@ -169,7 +169,7 @@ echo "========================================================================"
 echo "========================================================================"
 echo "[STAGE 3] Paired Comparison (Training Reader, n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --compare logs/da_9b_v3_20k_Base_q4.jsonl logs/da_9b_v3_20k_ROR_q4.jsonl
 
 echo "[da-v3 COMPLETE]"

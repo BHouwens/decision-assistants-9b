@@ -30,11 +30,11 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from decision_assistant.ror_evaluator import (
+from decision_assistant.evaluation.ror_evaluator import (
     build_dimensions,
     build_reader_messages,
     compare_runs,

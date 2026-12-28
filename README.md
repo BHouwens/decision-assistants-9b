@@ -33,13 +33,30 @@ Side-by-side comparison against the official paper models in `vendor/decision-as
 
 ## Architecture & Repository Layout
 
-- `decision_assistant/PAPER_9B.md` — Full experimental protocol, reference differences, and runbook.
-- `decision_assistant/run_da_9b_paper.sh` — Main 4-arm matched runner (`base`, `sft`, `direct`, `supervised`) with `serve-model`, `serve-train`, `serve-eval`, `smoke`, `train`, `eval`, and `compare` commands.
-- `decision_assistant/train_ror_grpo.py` — Online RL trainer (PyTorch + PEFT + Accelerate) consuming sampled log-probabilities from a `vLLM` server on GPU 0.
-- `decision_assistant/train_sft_da.py` & `decision_assistant/generate_sft_seeds.py` — Supervised warm-start pipeline (strictly `train` split).
-- `decision_assistant/ror_evaluator.py`, `paper_reader.py`, `rescore_with_reader.py` — Reader-based forecasting evaluation (Brier Skill + writing-flag deductions) and paired comparisons.
-- `decision_assistant/ingest_dataset.py` — Dataset ingestion into local parquet splits (`train`, `q3_val`, `q4_test`).
-- `decision_assistant/run_da_9b_ablation.sh`, `run_da_9b_think_frontier_ror.sh`, `run_da_9b_v3_20k.sh`, `train_fireworks_da.py` — Earlier ablations and Fireworks-hosted training script.
+```text
+decision-assistants-9b/
+├── README.md                          # Overview, q4_test results table, quickstart
+├── docs/
+│   └── PAPER_9B.md                    # Experimental protocol, reference differences, runbook
+├── scripts/
+│   ├── run_paper_9b.sh                # Main 4-arm matched runner (base, sft, direct, supervised)
+│   └── archive/                       # Earlier pilot & ablation runners
+│       ├── run_ablation_9b.sh
+│       ├── run_think_frontier_ror.sh
+│       └── run_v3_20k.sh
+└── decision_assistant/
+    ├── data/
+    │   ├── ingest.py                  # Dataset ingestion into local parquet splits
+    │   └── generate_sft_seeds.py      # SFT seed generation (strictly train split)
+    ├── evaluation/
+    │   ├── ror_evaluator.py           # Brier Skill + writing-flag evaluator & paired comparison
+    │   ├── paper_reader.py            # Bridge to upstream paper reader configs
+    │   └── rescore.py                 # Offline rescoring with reader
+    └── training/
+        ├── sft.py                     # Supervised LoRA warm-start trainer
+        ├── ror_grpo.py                # 2-GPU online IPO/GRPO RL trainer
+        └── fireworks.py               # Hosted Fireworks training runner
+```
 
 ---
 
@@ -65,26 +82,26 @@ uv pip install --python .venv/bin/python -r vendor/decision-assistants/requireme
 
 ### 3. Ingest Data & Configure Keys
 ```bash
-.venv/bin/python decision_assistant/ingest_dataset.py
+.venv/bin/python -m decision_assistant.data.ingest
 ```
 Export `OPENROUTER_API_KEY` (for `serve-train`) and `OPENAI_EVAL_KEY_FILE` (for `serve-eval`), or set `GEMINI_API_KEY` for the `gemini-3.8-flash` fallback reader.
 
 ### 4. Run Services & Training
-See `decision_assistant/PAPER_9B.md` for full details. In separate terminals from the repo root:
+See `docs/PAPER_9B.md` for full details. In separate terminals from the repo root:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 bash decision_assistant/run_da_9b_paper.sh serve-model
-bash decision_assistant/run_da_9b_paper.sh serve-train
-bash decision_assistant/run_da_9b_paper.sh serve-eval
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_paper_9b.sh serve-model
+bash scripts/run_paper_9b.sh serve-train
+bash scripts/run_paper_9b.sh serve-eval
 ```
 
 Then run smoke verification, training, evaluation, and paired comparison:
 
 ```bash
-CUDA_VISIBLE_DEVICES=1 bash decision_assistant/run_da_9b_paper.sh smoke
-CUDA_VISIBLE_DEVICES=1 bash decision_assistant/run_da_9b_paper.sh train
-bash decision_assistant/run_da_9b_paper.sh eval
-bash decision_assistant/run_da_9b_paper.sh compare
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_paper_9b.sh smoke
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_paper_9b.sh train
+bash scripts/run_paper_9b.sh eval
+bash scripts/run_paper_9b.sh compare
 ```
 
 ---

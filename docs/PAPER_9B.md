@@ -1,6 +1,6 @@
 # Decision Assistants with Qwen3.5-9B
 
-The [runner](run_da_9b_paper.sh) uses four checkpoints. The primary comparison for the supervised step is **direct versus supervised**. Both receive the same number of reinforcement updates on the same scenarios. Supervised training adds examples and compute, so this measures the effect of adding that step at a fixed reinforcement budget.
+The [runner](../scripts/run_paper_9b.sh) uses four checkpoints. The primary comparison for the supervised step is **direct versus supervised**. Both receive the same number of reinforcement updates on the same scenarios. Supervised training adds examples and compute, so this measures the effect of adding that step at a fixed reinforcement budget.
 
 | Output | Starting point | Reinforcement updates |
 | --- | --- | ---: |
@@ -26,17 +26,17 @@ The runner has no default training action. Use a Linux machine with two suitable
 Run each service in its own terminal from the project root. Export `OPENROUTER_API_KEY` for the training service and `OPENAI_EVAL_KEY_FILE` pointing to a private key file for evaluation. Both require access to the named models. The services bind to localhost. Training and evaluation make paid requests.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 bash decision_assistant/run_da_9b_paper.sh serve-model
-bash decision_assistant/run_da_9b_paper.sh serve-train
-bash decision_assistant/run_da_9b_paper.sh serve-eval
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_paper_9b.sh serve-model
+bash scripts/run_paper_9b.sh serve-train
+bash scripts/run_paper_9b.sh serve-eval
 ```
 
 With the services running, verify everything end-to-end with `smoke`, then execute `train` and `eval` in sequence.
 
 ```bash
-CUDA_VISIBLE_DEVICES=1 bash decision_assistant/run_da_9b_paper.sh smoke
-CUDA_VISIBLE_DEVICES=1 bash decision_assistant/run_da_9b_paper.sh train
-bash decision_assistant/run_da_9b_paper.sh eval
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_paper_9b.sh smoke
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_paper_9b.sh train
+bash scripts/run_paper_9b.sh eval
 ```
 
-Training checkpoints after every update with optimizer state (pruning non-milestone intermediates while retaining milestone adapters every 20 updates), skips completed arms, and resumes from the latest `step_XXX` checkpoint if interrupted. Evaluation resumes under `logs/da_9b_paper_v1/`. Use `bash decision_assistant/run_da_9b_paper.sh compare` to repeat comparisons from those files. Use a fresh run name and restart the model server if changing weights or settings. Earlier experiments have separate output paths.
+Training checkpoints after every update with optimizer state (pruning non-milestone intermediates while retaining milestone adapters every 20 updates), skips completed arms, and resumes from the latest `step_XXX` checkpoint if interrupted. Evaluation resumes under `logs/da_9b_paper_v1/`. Use `bash scripts/run_paper_9b.sh compare` to repeat comparisons from those files. Use a fresh run name and restart the model server if changing weights or settings. Earlier experiments have separate output paths.

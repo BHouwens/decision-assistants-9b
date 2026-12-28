@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-REFERENCE = Path(__file__).resolve().parents[1] / "vendor" / "decision-assistants"
+REFERENCE = Path(__file__).resolve().parents[2] / "vendor" / "decision-assistants"
 _slots = threading.BoundedSemaphore(32)
 
 
@@ -45,7 +45,7 @@ def paper_score(url, case, forecast, *, train, retries=1):
 
 def score_evaluation(url, row, record):
     """Keep the original forecast fixed across reader retries."""
-    from decision_assistant.ror_evaluator import parse_and_score_reader_reply
+    from decision_assistant.evaluation.ror_evaluator import parse_and_score_reader_reply
 
     record = {k: v for k, v in record.items() if k != "reader_error"}
     case = paper_case(row, train=False)

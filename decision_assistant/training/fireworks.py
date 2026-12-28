@@ -42,12 +42,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from decision_assistant.generate_sft_seeds import OFFICIAL_REWRITE_TEMPLATE
-from decision_assistant.ror_evaluator import (
+from decision_assistant.data.generate_sft_seeds import OFFICIAL_REWRITE_TEMPLATE
+from decision_assistant.evaluation.ror_evaluator import (
     build_dimensions,
     build_forecast_messages,
     build_reader_messages,
@@ -61,7 +61,7 @@ from decision_assistant.ror_evaluator import (
     strip_think_block,
     summarize_records,
 )
-from decision_assistant.train_ror_grpo import compute_group_rewards_and_advantages
+from decision_assistant.training.ror_grpo import compute_group_rewards_and_advantages
 
 
 def load_dotenv(env_path: Path = ROOT / ".env") -> None:

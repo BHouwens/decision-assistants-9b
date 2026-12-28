@@ -73,7 +73,7 @@ echo "[da-9b] Layout: VLLM_GPU=${VLLM_GPU} (mem=${VLLM_MEM}), TRAIN_GPU=${TRAIN_
 # Ensure pyarrow + dataset parquet splits exist
 .venv/bin/python -c "import pyarrow" 2>/dev/null || uv pip install --python .venv/bin/python pyarrow
 if [ ! -f "data/decision_assistants/news/q4_test.parquet" ]; then
-  .venv/bin/python decision_assistant/ingest_dataset.py
+  .venv/bin/python -m decision_assistant.data.ingest
 fi
 
 # Start persistent vLLM server for 9B (supports up to 4 hot-loaded LoRA adapters + Base Reader!)
@@ -91,7 +91,7 @@ wait_port 8000 logs/vllm_da_9b.log "$VLLM_PID"
 echo "========================================================================"
 echo "[STAGE 0 / BYR-663] Eval Qwen3.5-9B Base on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_Base \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --reader-url http://127.0.0.1:8000 --reader-model "$MODEL" \
@@ -105,7 +105,7 @@ echo "========================================================================"
 echo "[STAGE 1A / BYR-664] Generating ${SEED_COUNT} rewrite.txt SFT seeds (train only)"
 echo "========================================================================"
 if [ ! -f "data/da_sft_seed_9b.jsonl" ]; then
-  .venv/bin/python decision_assistant/generate_sft_seeds.py \
+  .venv/bin/python -m decision_assistant.data.generate_sft_seeds \
     --mode self_rewrite --domains news,reddit,science --count "$SEED_COUNT" --seed 42 \
     --draft-url http://127.0.0.1:8000 --draft-model "$MODEL" \
     --teacher-url http://127.0.0.1:8000 --teacher-model "$MODEL" \
@@ -118,7 +118,7 @@ echo "========================================================================"
 echo "[STAGE 1B / BYR-664] Training Stage-1 Gentle LoRA SFT (2 epochs, lr=2e-5)"
 echo "========================================================================"
 if [ ! -f "checkpoints/da_sft_seed_9b/adapter_model.safetensors" ]; then
-  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python decision_assistant/train_sft_da.py \
+  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m decision_assistant.training.sft \
     --seed data/da_sft_seed_9b.jsonl --model "$MODEL" \
     --out checkpoints/da_sft_seed_9b --epochs 2 --lr 2e-5 --grad-accum 8 --max-seq-len 4096
 fi
@@ -126,7 +126,7 @@ fi
 echo "========================================================================"
 echo "[STAGE 1C / BYR-664] Eval Qwen3.5-9B rewrite-SFT on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_SFT \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --forecaster-adapter checkpoints/da_sft_seed_9b \
@@ -141,7 +141,7 @@ echo "========================================================================"
 echo "[STAGE 2A / BYR-665] Pure Online Self-ROR GRPO from Base (${RL_STEPS} steps, G=${GROUP_SIZE})"
 echo "========================================================================"
 if [ ! -f "checkpoints/ror_da_9b_base_ror/final/adapter_model.safetensors" ]; then
-  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python decision_assistant/train_ror_grpo.py \
+  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m decision_assistant.training.ror_grpo \
     --run-tag da_9b_base_ror --model "$MODEL" \
     --vllm-url http://127.0.0.1:8000 \
     --reader-url http://127.0.0.1:8000 --reader-model "$MODEL" \
@@ -156,7 +156,7 @@ echo "========================================================================"
 echo "[STAGE 2B / BYR-665] Online Self-ROR GRPO from rewrite-SFT (${RL_STEPS} steps, G=${GROUP_SIZE})"
 echo "========================================================================"
 if [ ! -f "checkpoints/ror_da_9b_sft_ror/final/adapter_model.safetensors" ]; then
-  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python decision_assistant/train_ror_grpo.py \
+  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m decision_assistant.training.ror_grpo \
     --run-tag da_9b_sft_ror --model "$MODEL" \
     --resume-from checkpoints/da_sft_seed_9b \
     --vllm-url http://127.0.0.1:8000 \
@@ -171,7 +171,7 @@ fi
 echo "========================================================================"
 echo "[STAGE 3A / BYR-666] Eval Base+ROR on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_Base_ROR \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --forecaster-adapter checkpoints/ror_da_9b_base_ror/final \
@@ -182,7 +182,7 @@ echo "========================================================================"
 echo "========================================================================"
 echo "[STAGE 3B / BYR-666] Eval SFT+ROR on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py \
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
   --label Qwen35_9B_SFT_ROR \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --forecaster-adapter checkpoints/ror_da_9b_sft_ror/final \
@@ -193,10 +193,10 @@ echo "========================================================================"
 echo "========================================================================"
 echo "[STAGE 3C / BYR-666] Paired Statistical Comparisons (q4_test, n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python decision_assistant/ror_evaluator.py --compare logs/da_9b_Base_q4.jsonl logs/da_9b_SFT_q4.jsonl
-.venv/bin/python decision_assistant/ror_evaluator.py --compare logs/da_9b_Base_q4.jsonl logs/da_9b_Base_ROR_q4.jsonl
-.venv/bin/python decision_assistant/ror_evaluator.py --compare logs/da_9b_Base_q4.jsonl logs/da_9b_SFT_ROR_q4.jsonl
-.venv/bin/python decision_assistant/ror_evaluator.py --compare logs/da_9b_Base_ROR_q4.jsonl logs/da_9b_SFT_ROR_q4.jsonl
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator --compare logs/da_9b_Base_q4.jsonl logs/da_9b_SFT_q4.jsonl
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator --compare logs/da_9b_Base_q4.jsonl logs/da_9b_Base_ROR_q4.jsonl
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator --compare logs/da_9b_Base_q4.jsonl logs/da_9b_SFT_ROR_q4.jsonl
+.venv/bin/python -m decision_assistant.evaluation.ror_evaluator --compare logs/da_9b_Base_ROR_q4.jsonl logs/da_9b_SFT_ROR_q4.jsonl
 
 kill_vllm
 echo "========================================================================"
