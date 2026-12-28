@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+.env.*
+*.key
+
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Large artifacts & runtime outputs
+checkpoints/
+data/
+logs/
+reports/
+vendor/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
