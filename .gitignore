@@ -10,10 +10,10 @@ __pycache__/
 *.pyo
 
 # Large artifacts & runtime outputs
-checkpoints/
-data/
-logs/
-reports/
+/checkpoints/
+/data/
+/logs/
+/reports/
 
 # OS / Editor
 .DS_Store
