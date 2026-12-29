@@ -499,7 +499,7 @@ def eval_one_row(
     saved_forecast: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if saved_forecast and paper_url:
-        from decision_assistant.evaluation.paper_reader import score_evaluation
+        from src.evaluation.paper_reader import score_evaluation
         return score_evaluation(paper_url, row, saved_forecast)
     dims = build_dimensions(row, seed=seed)
     domain = row["domain"]
@@ -566,7 +566,7 @@ def eval_one_row(
     if forecast_only:
         return record
     if paper_url and not dry_run:
-        from decision_assistant.evaluation.paper_reader import score_evaluation
+        from src.evaluation.paper_reader import score_evaluation
         return score_evaluation(paper_url, row, record)
     if not dry_run:
         assert reader is not None

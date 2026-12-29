@@ -103,13 +103,13 @@ case "$mode" in
     rm -rf "checkpoints/ror_$smoke_tag" "$smoke_out" "logs/train_ror_${smoke_tag}_metrics.jsonl"
     mkdir -p "$smoke_out"
     echo "[smoke 1/3] 1-step IPO train + 18K VRAM preflight (warm-started from sft)"
-    "$py" -m decision_assistant.training.ror_grpo --run-tag "$smoke_tag" --model "$model" \
+    "$py" -m src.training.ror_grpo --run-tag "$smoke_tag" --model "$model" \
       "${TRAIN_READER_FLAGS[@]}" --resume-from "$sft" --enable-thinking --temperature 1 --mu 1 --kl-beta 0 \
       --max-new-tokens 8192 --science-max-new-tokens 16384 --max-seq-len 32768 --preflight-seq-len 18432 \
       --steps 1 --questions-per-step 2 --group-size 4 --warmup-steps 1 \
       --lr 0.00001 --save-every 1 --seed 42
     echo "[smoke 2/3] Verify --resume-training continues cleanly from step_001 -> step 2"
-    "$py" -m decision_assistant.training.ror_grpo --run-tag "$smoke_tag" --model "$model" \
+    "$py" -m src.training.ror_grpo --run-tag "$smoke_tag" --model "$model" \
       "${TRAIN_READER_FLAGS[@]}" --resume-from "$sft" --resume-training --enable-thinking --temperature 1 --mu 1 --kl-beta 0 \
       --max-new-tokens 8192 --science-max-new-tokens 16384 --max-seq-len 32768 \
       --steps 2 --questions-per-step 2 --group-size 4 --warmup-steps 1 \
@@ -123,18 +123,18 @@ case "$mode" in
       esac
       extra=()
       if [[ -n $adapter ]]; then extra=(--forecaster-adapter "$adapter"); fi
-      "$py" -m decision_assistant.evaluation.ror_evaluator --label "$arm" --forecaster-model "$model" \
+      "$py" -m src.evaluation.ror_evaluator --label "$arm" --forecaster-model "$model" \
         "${EVAL_READER_FLAGS[@]}" --forecaster-api-key EMPTY --enable-thinking --forecast-temp 1 --forecast-top-p 1 \
         --forecast-max-tokens 8192 --science-max-tokens 16384 --retry-max-tokens 20480 \
         --split q4_test --max-samples 6 --seed 42 --workers 6 --resume \
         --out "$smoke_out/$arm.jsonl" "${extra[@]}"
     done
-    "$py" -m decision_assistant.evaluation.ror_evaluator --compare "$smoke_out/base.jsonl" "$smoke_out/sft.jsonl"
-    "$py" -m decision_assistant.evaluation.ror_evaluator --compare "$smoke_out/sft.jsonl" "$smoke_out/smoke.jsonl"
+    "$py" -m src.evaluation.ror_evaluator --compare "$smoke_out/base.jsonl" "$smoke_out/sft.jsonl"
+    "$py" -m src.evaluation.ror_evaluator --compare "$smoke_out/sft.jsonl" "$smoke_out/smoke.jsonl"
     echo "[smoke OK] All end-to-end checks passed." ;;
   train)
     export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
-    [[ -f data/decision_assistants/news/q4_test.parquet ]] || "$py" -m decision_assistant.data.ingest
+    [[ -f data/decision_assistants/news/q4_test.parquet ]] || "$py" -m src.data.ingest
     curl -fsS http://127.0.0.1:8000/v1/models >/dev/null
     train_reader_args
     [[ -s $sft/adapter_model.safetensors ]] || { echo "Missing $sft" >&2; exit 1; }
@@ -143,14 +143,14 @@ case "$mode" in
       extra=()
       if [[ $arm == supervised ]]; then extra=(--resume-from "$sft"); fi
       if [[ -s checkpoints/ror_$tag/final/adapter_model.safetensors ]]; then continue; fi
-      "$py" -m decision_assistant.training.ror_grpo --run-tag "$tag" --model "$model" \
+      "$py" -m src.training.ror_grpo --run-tag "$tag" --model "$model" \
         "${TRAIN_READER_FLAGS[@]}" --resume-training --enable-thinking --temperature 1 --mu 1 --kl-beta 0 \
         --max-new-tokens 8192 --science-max-new-tokens 16384 --max-seq-len 32768 --preflight-seq-len 18432 \
         --steps "$rl_steps" --questions-per-step "$q_per_step" --group-size "$group_size" --warmup-steps "$warmup_steps" \
         --lr 0.00001 --save-every "$save_every" --seed 42 "${extra[@]}"
     done ;;
   eval)
-    [[ -f data/decision_assistants/news/q4_test.parquet ]] || "$py" -m decision_assistant.data.ingest
+    [[ -f data/decision_assistants/news/q4_test.parquet ]] || "$py" -m src.data.ingest
     curl -fsS http://127.0.0.1:8000/v1/models >/dev/null
     eval_reader_args
     mkdir -p "$out"
@@ -165,7 +165,7 @@ case "$mode" in
         [[ -s $adapter/adapter_model.safetensors ]] || { echo "Missing $adapter" >&2; exit 1; }
         extra=(--forecaster-adapter "$adapter")
       fi
-      "$py" -m decision_assistant.evaluation.ror_evaluator --label "$arm" --forecaster-model "$model" \
+      "$py" -m src.evaluation.ror_evaluator --label "$arm" --forecaster-model "$model" \
         "${EVAL_READER_FLAGS[@]}" --forecaster-api-key EMPTY --enable-thinking --forecast-temp 1 --forecast-top-p 1 \
         --forecast-max-tokens 8192 --science-max-tokens 16384 --retry-max-tokens 20480 \
         --split q4_test --max-samples "$eval_max_samples" --seed 42 --workers "$eval_workers" --resume \
@@ -176,7 +176,7 @@ case "$mode" in
     for pair in "base direct" "base sft" "sft direct" "sft supervised" "direct supervised"; do
       read -r a b <<< "$pair"
       [[ -s "$out/$a.jsonl" && -s "$out/$b.jsonl" ]] || continue
-      "$py" -m decision_assistant.evaluation.ror_evaluator --compare "$out/$a.jsonl" "$out/$b.jsonl"
+      "$py" -m src.evaluation.ror_evaluator --compare "$out/$a.jsonl" "$out/$b.jsonl"
     done ;;
   *) echo "Usage: bash scripts/run_paper_9b.sh {serve-model|serve-train|serve-eval|smoke|train|eval|compare}" ;;
 esac

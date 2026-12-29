@@ -47,7 +47,7 @@ decision-assistants-9b/
 │       ├── run_ablation_9b.sh
 │       ├── run_think_frontier_ror.sh
 │       └── run_v3_20k.sh
-├── decision_assistant/
+├── src/
 │   ├── data/
 │   │   ├── ingest.py                  # Dataset ingestion into local parquet splits
 │   │   └── generate_sft_seeds.py      # SFT seed generation (strictly train split)
@@ -87,7 +87,7 @@ uv pip install --python .venv/bin/python -r vendor/decision-assistants/requireme
 
 ### 3. Ingest Data & Configure Keys
 ```bash
-.venv/bin/python -m decision_assistant.data.ingest
+.venv/bin/python -m src.data.ingest
 ```
 Export `OPENROUTER_API_KEY` (for `serve-train`) and `OPENAI_EVAL_KEY_FILE` (for `serve-eval`), or set `GEMINI_API_KEY` for the `gemini-3.8-flash` fallback reader.
 

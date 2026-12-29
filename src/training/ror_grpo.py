@@ -48,8 +48,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from decision_assistant.evaluation.paper_reader import paper_case, paper_score
-from decision_assistant.evaluation.ror_evaluator import (
+from src.evaluation.paper_reader import paper_case, paper_score
+from src.evaluation.ror_evaluator import (
     OpenAIChatClient,
     build_dimensions,
     build_forecast_messages,

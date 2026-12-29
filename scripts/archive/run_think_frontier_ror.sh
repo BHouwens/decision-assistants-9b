@@ -89,7 +89,7 @@ echo "[da-think] Layout: VLLM_GPU=${VLLM_GPU} (mem=${VLLM_MEM}), TRAIN_GPU=${TRA
 # Ensure pyarrow + dataset parquet splits exist
 .venv/bin/python -c "import pyarrow" 2>/dev/null || uv pip install --python .venv/bin/python pyarrow
 if [ ! -f "data/decision_assistants/news/q4_test.parquet" ]; then
-  .venv/bin/python -m decision_assistant.data.ingest
+  .venv/bin/python -m src.data.ingest
 fi
 
 # Start persistent vLLM server for 9B (8192 context for thinking + prompt; cap max-num-seqs for GDN/Mamba blocks on H100)
@@ -107,7 +107,7 @@ wait_port 8000 logs/vllm_da_think.log "$VLLM_PID"
 echo "========================================================================"
 echo "[STAGE 0] Eval Qwen3.5-9B Base (Thinking=True) on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
+.venv/bin/python -m src.evaluation.ror_evaluator \
   --label Qwen35_9B_Think_Base \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --reader-url "$READER_URL" --reader-model "$READER_MODEL" \
@@ -122,7 +122,7 @@ echo "========================================================================"
 echo "[STAGE 1] Online Frontier-Reader ROR GRPO (${RL_STEPS} steps x Q=${Q_PER_STEP} x G=${GROUP_SIZE})"
 echo "========================================================================"
 if [ ! -f "checkpoints/ror_da_9b_think_fw_ror/final/adapter_model.safetensors" ]; then
-  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m decision_assistant.training.ror_grpo \
+  CUDA_VISIBLE_DEVICES="$TRAIN_GPU" .venv/bin/python -m src.training.ror_grpo \
     --run-tag da_9b_think_fw_ror \
     --model "$MODEL" \
     --vllm-url http://127.0.0.1:8000 \
@@ -140,7 +140,7 @@ fi
 echo "========================================================================"
 echo "[STAGE 2] Eval Qwen3.5-9B Think + Frontier-ROR on q4_test (n=${EVAL_SAMPLES})"
 echo "========================================================================"
-.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
+.venv/bin/python -m src.evaluation.ror_evaluator \
   --label Qwen35_9B_Think_FW_ROR \
   --forecaster-url http://127.0.0.1:8000 --forecaster-model "$MODEL" \
   --forecaster-adapter checkpoints/ror_da_9b_think_fw_ror/final \
@@ -155,14 +155,14 @@ echo "========================================================================"
 echo "========================================================================"
 echo "[STAGE 3] Paired Statistical Comparisons (q4_test)"
 echo "========================================================================"
-.venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
+.venv/bin/python -m src.evaluation.ror_evaluator \
   --compare logs/da_9b_Think_Base_q4_ds41reader.jsonl logs/da_9b_Think_FW_ROR_q4_ds41reader.jsonl
 if [ -f "logs/da_9b_Base_q4_ds41reader.jsonl" ]; then
-  .venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
+  .venv/bin/python -m src.evaluation.ror_evaluator \
     --compare logs/da_9b_Base_q4_ds41reader.jsonl logs/da_9b_Think_Base_q4_ds41reader.jsonl
 fi
 if [ -f "logs/da_9b_SFT_ROR_q4_ds41reader.jsonl" ]; then
-  .venv/bin/python -m decision_assistant.evaluation.ror_evaluator \
+  .venv/bin/python -m src.evaluation.ror_evaluator \
     --compare logs/da_9b_SFT_ROR_q4_ds41reader.jsonl logs/da_9b_Think_FW_ROR_q4_ds41reader.jsonl
 fi
 echo "[da-think COMPLETE]"
